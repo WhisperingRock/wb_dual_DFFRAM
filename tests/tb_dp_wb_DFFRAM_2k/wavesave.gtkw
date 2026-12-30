@@ -1,0 +1,109 @@
+[*]
+[*] GTKWave Analyzer v4.0.0-prealpha (132a086) (w)1999-2022 BSI
+[*] Wed Dec 30 20:05:04 2026
+[*]
+[dumpfile] "/home/whirck/Desktop/Sources/2026_Fall/class/CP470_OpenS_ASIC/02_labs/l3-wishbone/tests/tb_dp_wb_DFFRAM_2k/tb_driver_DFFRAM_2k.vcd"
+[dumpfile_mtime] "Wed Dec 30 19:48:43 2026"
+[dumpfile_size] 114344
+[savefile] "/home/whirck/Desktop/Sources/2026_Fall/class/CP470_OpenS_ASIC/02_labs/l3-wishbone/tests/tb_dp_wb_DFFRAM_2k/wavesave.gtkw"
+[timestart] 19551700
+[size] 1920 1043
+[pos] -27 -24
+*-15.000000 19590000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+[markername] AA
+[markername] BB
+[markername] CC
+[markername] DD
+[markername] EE
+[markername] FF
+[markername] GG
+[markername] HH
+[markername] II
+[markername] JJ
+[markername] KK
+[markername] LL
+[markername] MM
+[markername] NN
+[markername] OO
+[markername] PP
+[markername] QQ
+[markername] RR
+[markername] SS
+[markername] TT
+[markername] UU
+[markername] VV
+[markername] WW
+[markername] XX
+[markername] YY
+[markername] ZZ
+[treeopen] tb_top.
+[treeopen] tb_top.wbram_if.pA_req.ri.
+[treeopen] tb_top.wbram_if.pA_rsp.
+[treeopen] tb_top.wbram_if.pB_req.ri.
+[sst_width] 278
+[signals_width] 219
+[sst_expanded] 1
+[sst_vpaned_height] 333
+@22
+tb_top.ram_tb.tnum[31:0]
+@28
+tb_top.wbram_if.clk_i
+tb_top.wbram_if.rstn
+@200
+-
+@28
+tb_top.wbram_if.pB_req.cyc_i
+tb_top.wbram_if.pB_req.stb_i
+@22
+tb_top.wbram_if.pB_req.ri.din_i[31:0]
+tb_top.wbram_if.pB_req.ri.we_i[3:0]
+@28
+tb_top.wbram_if.pB_req.ri.addr_i.block
+@22
+tb_top.wbram_if.pB_req.ri.addr_i.laddr[7:0]
+@28
+tb_top.wbram_if.pB_req.ri.addr_i.byte_offset[1:0]
+@200
+-
+@28
+tb_top.wbram_if.pB_rsp.ack_o
+tb_top.wbram_if.pB_rsp.stall_o
+@22
+tb_top.wbram_if.pB_rsp.ro.dout_o[31:0]
+@200
+-
+@28
+tb_top.wbram_if.pA_req.cyc_i
+tb_top.wbram_if.pA_req.stb_i
+@22
+tb_top.wbram_if.pA_req.ri.we_i[3:0]
+tb_top.wbram_if.pA_req.ri.din_i[31:0]
+@28
+tb_top.wbram_if.pA_req.ri.addr_i.block
+@22
+tb_top.wbram_if.pA_req.ri.addr_i.laddr[7:0]
+@28
+tb_top.wbram_if.pA_req.ri.addr_i.byte_offset[1:0]
+tb_top.wbram_if.pA_rsp.ack_o
+tb_top.wbram_if.pA_rsp.stall_o
+@22
+tb_top.wbram_if.pA_rsp.ro.dout_o[31:0]
+@200
+-
+@28
+tb_top.dut1.collision
+tb_top.dut1.dual_active
+tb_top.dut1.pA_active
+tb_top.dut1.pB_active
+tb_top.dut1.pB_block_req
+tb_top.dut1.sel_in
+tb_top.dut1.sel_out
+@200
+-
+@22
+tb_top.dut1.dout[0][31:0]
+tb_top.dut1.dreg_R0[32:0]
+tb_top.dut1.dout[1][31:0]
+tb_top.dut1.dreg_R1[32:0]
+[pattern_trace] 1
+[pattern_trace] 0

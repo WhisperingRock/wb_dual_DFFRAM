@@ -1,0 +1,678 @@
+\documentclass[a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[]{amsthm} 
+\usepackage[]{amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{soul}
+\usepackage{color}
+\usepackage{bm}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+%\usepackage{xfrac}
+\usepackage[normalem]{ulem}
+
+% ~~~~ no indent per paragraph ~~~~-
+\usepackage[parfill]{parskip}
+
+% ~~~~ hyperlinks ~~~~ 
+\usepackage[colorlinks=true, linkcolor=blue]{hyperref}
+
+% ~~~~ subfigs ~~~~
+\usepackage{subcaption}
+
+% ~~~~ math ~~~~
+\usepackage{amsmath}
+
+\usepackage{mathtools}
+% ~~ colorbox : "align" use only ~~
+\newcommand{\myboxA}[1]{
+	\fcolorbox{black}{lime}{#1}
+}
+\MakeAboxedCommand\AboxedA\myboxA
+
+\usepackage{siunitx}
+
+% ~~ colorbox : else ~~
+\newcommand{\mybox}[1]{
+	\fcolorbox{black}{lime}{$\displaystyle#1$}
+}
+
+% ~~~~ graphics ~~~~
+\usepackage{tikz}
+\usetikzlibrary{trees}
+\usetikzlibrary {fit,shapes.geometric} % W: Command terminated with space. (1)
+\usetikzlibrary {automata} % W: Command terminated with space. (1)
+\usetikzlibrary{arrows.meta}
+\usepackage{multicol}
+
+\usepackage{pgfplots}
+\pgfplotsset{compat = newest}
+
+\usepackage{geometry}
+\geometry{legalpaper, margin=1in}
+
+% ~~~~ upgraded tables ~~~~
+\usepackage{booktabs}
+
+% ~~~~ algorithm formatting ~~~~
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{caption}
+\usepackage{bytefield}
+
+% ~~~~ list bullets ~~~~
+\renewcommand{\labelitemii}{$\circ$}
+\renewcommand{\labelitemiii}{$\star$}
+\renewcommand{\labelitemiv}{$>$}
+
+% ~~~~ table support ~~~~
+\usepackage{makecell}
+
+% figure support
+\usepackage{import}
+\usepackage{xifthen}
+\pdfminorversion=7
+\usepackage{pdfpages}
+\usepackage{transparent}
+\newcommand{\incfig}[1]{%
+    \def\svgwidth{\columnwidth}
+    \import{./figures/}{#1.pdf_tex}}
+
+% Newline for algorithm psuedo
+\newcommand{\algrule}[1][.2pt]{\par\vskip.5\baselineskip\hrule height #1\par\vskip.5\baselineskip}
+
+% -------- Listings/XColor Settings --------
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\scriptsize,
+	breakatwhitespace=false,
+	breaklines=true,
+	captionpos=b,
+	keepspaces=true,
+	numbers=left,
+	numbersep=5pt,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	tabsize=4
+}
+
+\lstset{style=mystyle}
+
+% -------------- Doc Start -------------------
+
+
+
+\pdfsuppresswarningpagegroup=1
+
+\title{\Huge{Wishbone Compatible Dual-Port DFFRAM}}
+\author{\textbf{Authors:} \\WhisperingRock \\ \\}
+\date{\today}
+
+\begin{document}
+    \maketitle
+	
+	% ~~~~ add toc as a bookmark ~~~~
+	\phantomsection
+	\addcontentsline{toc}{section}{\contentsname}
+
+	\tableofcontents
+
+	\chapter{Introductions}
+		The task is to design, test, and lay out a 2-port wishbone-accessible
+		RAM. 
+
+		This project must:
+		\begin{itemize}
+			\item have 2-port access to module
+			\item be 2kB in size
+			\item be composed of 2 DFFRAM macros, each 256$\times$32 in width and depth.
+			\item handle collisions using delegated access and stalling.
+			\item be wishbone B4 pipeline compatible.
+		\end{itemize}
+
+		Note, all wishbone signals must follow the naming convention \verb|<port>_<signal>_<direction>|
+
+	\chapter{Background}
+
+		That's a very specific list of requirements. Beyond the size, why might 
+		we prefer to build our RAM module this way?
+
+		\section{What is a DFFRAM and macros? Why use them?}
+			In previous work using the Artix7 FPGA, RAM was conveniently inferred and not 
+			instantiated. We were allowed to declare RAM with \verb|reg [31:0] RAM [1023:0]|
+			and let the synthesizer and implementation stages fill in the design
+			according to our needs. This is fine for FPGA work but is not applicable, 
+			or at best very inefficient, for ASIC such that we must use IP. The 
+			question arises on what and how we implement this RAM with only 
+			a few good open-source solutions to choose from.
+
+			First, lets consider what might our RAM be. 
+			SRAM is typically the flavor of RAM we desire when balancing out
+			speed and cost. At 6 transistors per cell, it is more expansive than DRAM
+			but it doesn't require refreshment and can match the speed of our
+			CPU. SRAM however is hard to validate on actual hardware, making 
+			it a less desirable choice for us right out of the box. 
+
+				\begin{figure}[H]
+					\centering
+					\includegraphics[
+						width			= 0.5\textwidth,
+						keepaspectratio	= true
+					]{./pics/sram6_cell.png}
+					\caption{6T SRAM Cell}
+					\label{fig:sram}
+				\end{figure}
+
+
+			Another type of RAM that uses more transistors but still operates
+			at our CPU clock is a D-Flip-Flop RAM (DFFRAM). This is easier to 
+			validate because it's purely digital, uses cells we already have, 
+			and can be synthesized at the gate level. Moreover, this is more
+			compact than having the toolchain combining flipflops and can be stacked 
+			vertically and horizontally to create more width and depth. Moreover, 
+			open-source tooling OpenLane has a few hardened macros to choose from. 
+
+			See the References section for the macro link, being sure to 
+			clone and extract the macro using \verb|tar -xf *.gz|. For 
+			simulation, the \verb|hdl/sim| model is used. 
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.8\textwidth,
+					keepaspectratio	= true
+				]{./pics/dffram.png}
+				\caption{DFFRAM Hierarchy}
+				\label{fig:dffram}
+			\end{figure}
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.8\textwidth,
+					keepaspectratio	= true
+				]{./pics/dffram_timing.png}
+				\caption{DFFRAM Macro Timing}
+				\label{fig:dffram-timing}
+			\end{figure}
+
+
+			For this project, using two DFFRAM modules of $256\times32$ stacked 
+			horizontally to create $512\times32$, achieves  $2048 \times 8$, 
+			producing our desired 2KB RAM module. 
+
+		\section{Why dual port?}
+			With the DFFRAM macro the choice for this project, why
+			might we want dual port and what consequences/benefits come 
+			of it?
+
+			The main benefit of dual port is that we may increase the number of
+			reads or writes per clock cycle. This is an amazing way to increase
+			performance if we can pull it off. However, in order to add
+			additional access ports on a single block, we need to effectively 
+			provide a duplicate set of wires to access each cell. Research 
+			suggests the number of wires approaches $\Theta(n^2)$ for each 
+			new port attached to our RAM, where $n$ is the number of cells. 
+			Since 
+			we are using \textbf{TWO} RAM modules to create our top-level, might we
+			have a second port and access the modules separately? We would need
+			collision avoidance 50\% of the time but we would be able to 
+			have two ports and not be subjected to wire overload. 
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.6\textwidth,
+					keepaspectratio	= true
+				]{./pics/dual_port.png}
+				\caption{Top-Level Dual Port}
+				\label{fig:dualport}
+			\end{figure}
+
+		\section{Why Wishbone?}
+			There are many ways to connect the RAM module to other components
+			including AXI, Networks, and even RF Rx/Tx but wishbone
+			is a reliable, simple, and an open-source protocol. It was chosen
+			for its simplicity and documentation - for this design, the B4
+			version was chosen with inspiration to pipeline it. 
+
+			Consider our simple two-device and half-duplex bus consisting of
+			a Manager and Subordinate. The signals between the two, on the bus, 
+			and from the perspective of the Manager are:
+			\begin{itemize}
+				\item \verb|CYCLE_o|: \\The Manager raises this signal to indicate
+					to others of its requests. The Manager is required
+					to keep this signal high, starting when the first STROBE is
+					exported until the final transaction (ACK) has been imported 
+					into the Manager. 
+
+				\item \verb|STROBE_o|: \\The Manager raises this signal to indicate 
+					that the Manager's export data (\verb|WE|, \verb|ADDR|, \verb|DATA|)
+					is valid and ready for the Subordinate to read. The Manager 
+					must hold the export data and \verb|STROBE| steady indefinitely 
+					while the Subordinate is not ready, as indicated by a high \verb|STALL|. 
+					Should no stall be present, the Manager may change the export signals
+					on the next clock cycle. This signal can be additionally
+					thought of as a read enable signal due to the absence of one.
+
+				\item \verb|WE_o|: \\The Manager raises this signal to request a write
+					alongside a read. 
+
+				\item \verb|ADDR_o|: \\The Manager's location for R/W.
+
+				\item \verb|DATA_o|: \\The Manager uses this signal with the
+					write enable and address to overwrite the existing data
+					in storage with this value. The read value will be the 
+					older contents before the write. 
+
+				\item \verb|STALL_i|: \\ The Subordinate uses this signal
+					to communicate its own unreadiness to accept the Manager's
+					export. The Manager needs to keep strobe and the 
+					export data steady while this signal is high. If this signal
+					is low, then the Manager can change its export data on the
+					next clock cycle. The Subordinate must always manage this 
+					signal s.t. its always low when new data can be read 
+					or high when new data cannot be read.
+
+				\item \verb|ACK_i|: \\ The Subordinate uses this signal to
+					communicate that the request has been completed and 
+					that the Manager can import its data. For any strobe 
+					request, ack is only held high for one clock cycle. The
+					Manager can conclude the transmission upon receiving 
+					this signal high, lowering the cycle signal. 
+
+				\item \verb|DATA_i|: \\ The Subordinate's returned result 
+					for the Manager, only valid when ack is high. 
+
+			\end{itemize}
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.6\textwidth,
+					keepaspectratio	= true
+				]{./pics/wish_read.png}
+				\caption{Read Transaction Walkthrough}
+				\label{fig:wb-read}
+			\end{figure}	
+
+			Should the Subordinate not have to raise a stall, we can achieve
+			a pipelined wishbone bus, otherwise the Manager will have to 
+			wait for the stall to clear. 
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.6\textwidth,
+					keepaspectratio	= true
+				]{./pics/wish_pipe.png}
+				\caption{Pipelined Performance when not Stalling}
+				\label{fig:}
+			\end{figure}
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.6\textwidth,
+					keepaspectratio	= true
+				]{./pics/wish_overview.png}
+				\caption{Module Level Wishbone (excluded unused signals)}
+				\label{fig:}
+			\end{figure}
+
+	\chapter{Design}
+
+		\section{Overview}
+
+			Designing the dual-port aspect to be wishbone compatible is light
+			work on the surface : we bring in additional signals on the wishbone bus
+			to facility the additional port. It should be noted here that the 
+			enable signal, part of the DFFRAM design, is gone now. This signal's
+			functionality has been connected to the \verb|STROBE| signal of
+			each port. 
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.5\textwidth,
+					keepaspectratio	= true
+				]{./pics/top_mod.png}
+				\caption{Top-Level Dual-Port Wishbone}
+				\label{fig:}
+			\end{figure}
+
+		\section{Combining RAM Modules}
+
+			We can start to discuss the inner workings of the DUT with a 
+			Data Dependency Graph (DDG)~\ref{fig:ddg}.  This graph illustrates
+			how each RAM module is operating s.t.\ each module receives data A or B 
+			from a mux that is controlled, completes the R/W operation in a clock cycle, stores the 
+			older data in the register, and then outputs that data on the next
+			clock cycle. It is noted that the output mux select signal is 
+			also stored in a register for the next clock cycle. 
+
+			\begin{figure}[H]
+				\centering
+				\includegraphics[
+					width			= 0.5\textwidth,
+					keepaspectratio	= true
+				]{./pics/ddg.png}
+				\caption{Data Dependency Graph}
+				\label{fig:ddg}
+			\end{figure}
+			
+			\subsection{Addressing}
+				Let's first clarify the address signal, \verb|pX_wb_addr_i|, and 
+				its composition. Consider:
+				\begin{itemize}
+					\item We need 512 words to fulfill the required size s.t.\
+						$\log_2(512)=9$ bits is required for unique addresses. 
+						Since each RAM macro requires 8 bits for their 256 depth, 
+						we let the MSB, referred to as the BLOCK bit, as
+						the indicator as to which RAM block the request will go. 
+
+					\item We have the option to byte address as well BUT we'll 
+						restrict the design and testing to word address-able only. 
+				\end{itemize}
+
+				Therefore, an address signal will be 11 bits and be composed of:
+				\begin{figure}[H]
+					\centering
+					\begin{bytefield}[endianness=big, bitwidth=0.05\linewidth]{11}
+						\bitheader{0-10} \\
+						\bitbox{1}{\small Block} &
+						\bitbox{8}{Local Addr} &
+						\bitbox{2}{Byte(\textbf{0})}
+					\end{bytefield}
+					\caption{Address Packet}
+					\label{byte:addr}
+				\end{figure}
+		
+			\subsection{Input and Collision Control Logic}
+				Let's outline some signals to help us control the module. Consider:
+				\begin{itemize}
+					\item \verb|pX_active = AND(pX_cycle, pX_str)|
+					\item \verb|dual_active = AND(pA_active, pB_active)|
+					\item \verb|pX_block_req = {0, 1}| for RAM0 or RAM1.  
+					\item \verb|same_block = (pA_block_req == pB_block_req)|
+					\item \verb|S = {0, 1}| in diagram~\ref{fig:ddg} is SEL 
+						for the input muxs of RAM blocks.
+					\item \verb|rX_EN| indicates whether the block is used 
+						this clock cycle.
+					\item \verb|collision = AND(dual_active, same_block)|
+				\end{itemize}
+
+
+				Lets initially consider singular bus reads and writes\ldots
+
+				\begin{table}[H]
+					\centering
+					\begin{tabular}{cc|cc|ccc}
+						\toprule
+						\textbf{pA\_active} & \textbf{pB\_active} & \textbf{dual\_active} & \textbf{collision} & \textbf{S} & \textbf{R0\_EN} & \textbf{R1\_EN} \\ \midrule
+						0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \midrule
+						0 & 1 & 0 & 0 & $\overline{pB\_block\_req}$ & $\overline{pB\_block\_req}$ & pB\_block\_req \\ \midrule
+						1 & 0 & 0 & 0 & pA\_block\_req & $\overline{pA\_block\_req}$ & pA\_block\_req \\ \midrule
+						1 & 1 & \colorbox{cyan!30}{1} & ? & ? & ? & ? \\ \midrule
+						\bottomrule
+					\end{tabular}
+					\caption{One port active}
+					\label{tab:one-act}
+				\end{table}
+
+				From here, we can begin to see unexplored logic when dual\_active
+				is true. Lets expand on this\ldots
+
+				\begin{table}[H]
+					\centering
+					\begin{tabular}{cc|c|ccc}
+						\toprule
+							\textbf{pA\_block\_req} & \textbf{pB\_block\_req} & \textbf{collision} & \textbf{S} & \textbf{R0\_EN} & \textbf{R1\_EN} \\ \midrule
+							0 & 0 & \colorbox{orange!30}{1} & ? & ? & ? \\ \midrule
+							0 & 1 & 0 & pA\_block\_req & 1 & 1 \\ \midrule
+							1 & 0 & 0 & pA\_block\_req & 1 & 1 \\ \midrule
+							1 & 1 & \colorbox{orange!30}{1} & ? & ? & ? \\ \midrule
+						\bottomrule
+					\end{tabular}
+					\caption{\colorbox{cyan!30}{Both Ports Active}}
+					\label{tab:dual-act}
+				\end{table}
+
+				We still have some unanswered questions about how to handle collisions
+				at this point.
+				Assuming both ports are active and the block number is the same, 
+				we must also alternate stalling such that one port doesn't entirely
+				shut down the other. In the event of many stalls on both ports, we
+				alternate port stalls between the two. The thought process here is
+				to service the stale port on conflict, then alternate the which port
+				is stale, holding up each port only once on collision. Recall a 
+				port stall is the subordinate requesting that the manager continue to
+				hold the data steady for another cycle. 
+
+				\begin{table}[H]
+					\centering
+					\begin{tabular}{cc|ccccc}
+						\toprule
+							\textbf{\_block\_req}	& \textbf{stale\_port\_curr} & \textbf{S} & \textbf{R0\_EN} & \textbf{R1\_EN} & \textbf{pA\_stall} & \textbf{pB\_stall}\\ \midrule
+							0 & 0(A) & 0 & 1 & 0 & 0 & 1 \\ \midrule
+							0 & 1(B) & 1 & 1 & 0 & 1 & 0 \\ \midrule
+							1 & 0(A) & 1 & 0 & 1 & 0 & 1 \\ \midrule
+							1 & 1(B) & 0 & 0 & 1 & 1 & 0 \\ \midrule
+						\bottomrule
+					\end{tabular}
+					\caption{\colorbox{orange!30}{Collisions between Ports}}
+					\label{tab:collision}
+				\end{table}
+
+				We collect our logic, from the previous tables, in the following summary:
+
+				\begin{algorithm}[H]
+					\caption*{\textsc{}} 
+					\begin{algorithmic}[1]
+						%\Require
+						\Ensure
+						\algrule
+						% --------
+
+							\State{\textbf{Let} \verb|pA_active| = \verb|pA_cyc| $\cdot$ \verb|pA_str| $\cdot$ \verb|!reset|}
+							\State{\textbf{Let} \verb|pB_active| = \verb|pB_cyc| $\cdot$ \verb|pB_str| $\cdot$ \verb|!reset|}
+							\State{\textbf{Let} \verb|dual_active| = \verb|pA_active| $\cdot$ \verb|pB_active|}
+							\State{\textbf{Let} \verb|X| = \verb|pA_block_req|}
+							\State{\textbf{Let} \verb|Y| = \verb|stale_port_curr|}
+							\State{\textbf{Let} \verb|same_block| = (\verb|pA_block_req| == \verb|pB_block_req|)}
+							\State{\textbf{Let} \verb|collision| = (\verb|dual_active| $\cdot$ \verb|same_block|)}
+
+							\\
+							\If{($collision$)}
+								\State{\verb|S| = \verb|X| $\oplus$ \verb|Y|}
+								\State{\verb|R0_EN| = \verb|!X|}
+								\State{\verb|R1_EN| = \verb|X|}
+								\State{\verb|pA_stall| = \verb|Y|}
+								\State{\verb|pB_stall| = \verb|!Y|}
+							\\
+							\Else
+								\If{($dual\_port$)}
+									\State{\verb|S| = \verb|pA_block_req|}
+								\Else
+									\State{\verb|S| = (\verb|pA_active| $\cdot$ \verb|pA_block_req|) + (\verb|pB_active| $\cdot $ \verb|!pB_block_req|)}
+								\EndIf
+								\\
+								\State{\verb|R0_EN| = (\verb|pA_active| $\cdot$ \verb|!pA_block_req|) + (\verb|pB_active| $\cdot$ \verb|!pB_block_req|)}
+								\State{\verb|R1_EN| = (\verb|pA_active| $\cdot$ \verb|pA_block_req|) + (\verb|pB_active| $\cdot$ \verb|pB_block_req|)}
+								\State{\verb|pA_stall| = \verb|!pA_active|}
+								\State{\verb|pB_stall| = \verb|!pB_active|}
+
+							\EndIf
+							\\
+						\end{algorithmic}
+						\label{algo:sum}
+				\end{algorithm}		
+
+			\subsection{Finer Details}
+				Note that the current logic doesn't drive the ACK signals. It's
+				here we reveal the top-level block diagram with some finer details 
+				abstracted away (for now). 
+
+				\begin{figure}[H]
+					\centering
+					\includegraphics[
+						width			= 0.9\textwidth,
+						keepaspectratio	= true
+					]{./pics/topblock.png}
+					\caption{Top-Level Block Diagram}
+					\label{fig:}
+				\end{figure}
+
+				A few (possibly problematic) things to note here:
+				\begin{itemize}
+					\item There is some spin-up time before we know of a \verb|collision|.
+						We need to know this information up front s.t.\ we can 
+						properly drive the input muxes and RAM modules.  
+					\item There is uncertainty around the reset signal and 
+						what it will indicate.
+				\end{itemize}
+
+
+	\chapter{Testing}
+
+		Verification efforts, for the most exposure here, must:
+		\begin{itemize}
+			\item Use UVM
+			\item Use interfaces, modports, clocking blocks, and programs. 
+			\item Use Continuous Integration control on Github
+			\item Implement Immediate and Concurrent SVA
+			\item Have +90\% coverage. 
+			\item Implement extensive bmc formal testing. 
+			\item Implement some Induction formal testing.
+		\end{itemize}
+
+		\section{Requirements}
+
+			\begin{table}[H]
+				\centering
+				\begin{tabular}{lp{12cm}}
+					\toprule
+						\textbf{Group}	& \textbf{Desc} \\ \midrule
+						Wishbone	& Shall be pipelined B4 Wishbone Compatible.\\ \midrule
+						Design		& Shall be dual port. 						\\ \midrule
+						RAM			& Shall store up to 512 words.				\\ \midrule
+						RAM			& Shall read and write data.		 		\\ \midrule
+						Design		& Shall implement collision avoidance.		\\ \midrule
+					\bottomrule
+				\end{tabular}
+				\caption{Macro Requirements}
+				\label{tab:reqs-macro}
+			\end{table}	
+			
+			\begin{table}[H]
+				\centering
+				\begin{tabular}{l|p{12cm}}
+					\toprule
+						\textbf{ID}	& \textbf{Desc} \\ \midrule
+						W00			& Read or write transactions shall not initiate without a Cycle AND Strobe signal.\\ \midrule
+						W01			& Accepted R/W requests shall return an ACK after a finite number of cycles. \\ \midrule
+						W02			& Data that was output with ACK shall be steady and as requested for the entire clock cycle. \\ \midrule
+						W03			& Stall shall be high anytime the module cannot process requests.\\ \midrule
+						W04			& ACK shall only be held for one clock cycle. \\ \midrule
+						W05			& Continuous Cycle and Strobe signal without a 
+										Stall must produce pipelined access with a 
+										delay of 1. \\ \midrule
+					\bottomrule
+				\end{tabular}
+				\caption{Wishbone-Specific Requirements}
+				\label{tab:reqs-wishbone}
+			\end{table}	
+
+			\begin{table}[H]
+				\centering
+				\begin{tabular}{l|c|p{12cm}}
+					\toprule
+					\textbf{ID}	& \textbf{Sub} & \textbf{Desc} \\ \midrule
+						D00			&&  The design shall have two ports s.t.\: \\ \midrule
+							&	a	& \ldots\ldots each port shall be able to access entire address range. \\ \midrule
+							&	b	& \ldots\ldots both ports may read (and write) per clock cycle if not in collision. \\ \midrule
+						D01			&&  The design shall handle collisions between ports s.t. \\ \midrule
+							&	a	& \ldots\ldots one port's requests are Stalled and ignored for one cycle. \\ \midrule
+							&	b	& \ldots\ldots ports alternate the stall/ignore status on continuous collisions. \\ \midrule
+					\bottomrule
+				\end{tabular}
+				\caption{Design-Specific Requirements}
+				\label{tab:req-design}
+			\end{table}	
+
+			\begin{table}[H]
+				\centering
+				\begin{tabular}{l|c|p{12cm}}
+					\toprule
+					\textbf{ID}	& \textbf{Sub} & \textbf{Desc} \\ \midrule
+						D00			&& If activated, the design shall read a stored
+											32-bit word at the requested addr and 
+											output on the next cycle. \\ \midrule
+						D01			&& If activated and write enabled, the design shall read the stored 32-bit
+											word(out on next cycle) and 
+											write 0-4 byte segments into storage by one-hot WE. \\ \midrule
+				\bottomrule
+				\end{tabular}
+				\caption{RAM-Specific Requirements}
+				\label{tab:req-ram}
+			\end{table}	
+
+
+		\section{Functional}
+
+
+		\section{Formal}
+
+	\chapter{Layout}
+
+		\section{Macro Placement}
+
+		\section{Layout Testing}
+
+			\subsection{DRC}
+			\subsection{LVS}
+			\subsection{STA}
+			\subsection{Antenna}
+
+	\chapter{Conclusion}
+
+	\chapter{Appendix}
+		\section{Code}
+
+\iffalse
+			\lstinputlisting[
+				language 	= {[riscv]Assembler},
+				captionpos	= top, 
+				caption		= {},
+				breaklines	= false, 
+%				label		= {}
+%				firstline	= 10,
+%				lastline	= 25,
+%				linerange	= {10-15, 20-25}
+			]{./}
+\fi
+
+	\chapter{References}
+		\begin{enumerate}
+			\item \href{https://www.youtube.com/watch?v=Kr3U2Nz-UIc}{OpenRAM Talk}
+			\item \href{https://www.youtube.com/watch?v=b69ipuR5Ba0}{DFFRAM Talk}
+			\item \href{https://github.com/efabless/OL-DFFRAM}{OpenLane Hardened DFFRAM Macros}
+		\end{enumerate}
+
+\end{document}

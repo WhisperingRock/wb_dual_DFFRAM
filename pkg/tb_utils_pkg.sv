@@ -46,9 +46,9 @@ package tb_utils_pkg;
             $display("\nStarting TC%0d : %s", this.testnum, mes);
         endfunction
         
-        function void err(input string mes); 
+        function void err(); 
             this.err_cnt = this.err_cnt + 1; 
-            $display("|\t\tERROR: %s", mes);
+            //$display("|\t\tERROR: %0t| %s", $time, mes);
         endfunction: err 
 
         function void test_done();

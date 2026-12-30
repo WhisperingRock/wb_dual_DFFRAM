@@ -1,20 +1,26 @@
-INC_DIR 	:= ./include
-PKG_REL_SRCS:= $(shell find pkg -name '*.sv')
-PKG_SRCS 	:= $(realpath $(PKG_REL_SRCS))
+PKG_REL_SRCS	:= $(shell find pkg -name '*.sv')
+PKG_SRCS 		:= $(realpath $(PKG_REL_SRCS))
 
-RTL_SRCS 	:= $(shell find rtl -name '*.sv' -or -name '*.v')
+RTL_SRCS 		:= $(shell find rtl -name '*.sv' -or -name '*.v')
+RTL_DIRS		:= $(sort $(dir $(RTL_SRCS)))
 
-INCLUDE_DIRS := $(sort $(dir $(shell find . -name '*.svh')))
-RTL_DIRS	 := $(sort $(dir $(RTL_SRCS)))
+INTRFCE_SRCS	:= rtl/interfaces.sv
+
+TOP_SRCS		:= $(filter-out $(INTRFCE_SRCS), $(RTL_SRCS))
+
+LINT_SRCS		:= $(PKG_SRCS) $(RTL_SRCS)
+LINT_OPTS 		+= --lint-only --timing $(LINT_INCLUDES)
+
 # Include both Include and RTL directories for linting
-LINT_INCLUDES := $(foreach dir, $(INCLUDE_DIRS) $(RTL_DIRS), -I$(realpath $(dir)))
+LINT_INCLUDES	:= $(foreach dir, $(INCLUDE_DIRS) $(RTL_DIRS), -I$(realpath $(dir)))
 ifneq ($(strip $(PDKPATH)),)
-LINT_INCLUDES += -I$(PDKPATH)
+LINT_INCLUDES	+= -I$(PDKPATH)
 endif
 
-TEST_DIR = ./tests
-TEST_SUBDIRS = $(shell cd $(TEST_DIR) && ls -d */ | grep -v "__pycache__" )
-TESTS = $(TEST_SUBDIRS:/=)
+TEST_DIR		:= ./tests
+TEST_SUBDIRS 	= $(shell cd $(TEST_DIR) && ls -d */ | grep -v "__pycache__" )
+TESTS			= $(TEST_SUBDIRS:/=)
+TB_CONST_TOP	:= tb_top
 
 # Main Linter and Simulatior is Verilator
 LINTER := verilator
@@ -42,7 +48,7 @@ ifdef ICARUS
 SIMULATOR := iverilog
 SIMULATOR_ARGS := -g2012 -DLOCALTEST
 SIMULATOR_BINARY := a.out
-SIMULATOR_SRCS := $(PKG_SRCS) $(foreach src, $(RTL_SRCS), $(realpath $(src))) *.sv 
+SIMULATOR_SRCS := $(PKG_SRCS) $(foreach src, $(RTL_SRCS), $(realpath $(src)))  *.sv 
 SIM_TOP := `$(shell pwd)/scripts/top.sh -s`
 # LINT_INCLUDES := ""
 endif
@@ -51,12 +57,11 @@ endif
 ifdef GL
 SIMULATOR := iverilog
 LINT_INCLUDES := -I$(PDKPATH) -I$(realpath gl)
-SIMULATOR_ARGS := -g2012 -DFUNCTIONAL -DUSE_POWER_PINS -DGATELEVEL
+SIMULATOR_ARGS := -g2012 -DFUNCTIONAL -DGATELEVEL
 SIMULATOR_BINARY := a.out
 SIMULATOR_SRCS = $(realpath gl)/* *.sv
 endif
 
-LINT_OPTS += --lint-only --timing $(LINT_INCLUDES)
 
 # Text formatting for tests
 BOLD = `tput bold`
@@ -77,15 +82,15 @@ lint: lint_all
 .PHONY: lint_all
 lint_all: 
 	@printf "\n$(GREEN)$(BOLD) ----- Linting All Modules ----- $(RESET)\n"
-	@for src in $(RTL_SRCS); do \
+	@for src in $(TOP_SRCS); do \
 		top_module=$$(basename $$src .sv); \
 		top_module=$$(basename $$top_module .v); \
 		printf "Linting $$src . . . "; \
-		if $(LINTER) $(LINT_OPTS) --top-module $$top_module $$src > /dev/null 2>&1; then \
+		if $(LINTER) $(LINT_OPTS) --top-module $$top_module $(LINT_SRCS) > /dev/null 2>&1; then \
 			printf "$(GREEN)PASSED$(RESET)\n"; \
 		else \
 			printf "$(RED)FAILED$(RESET)\n"; \
-			$(LINTER) $(LINT_OPTS) --top-module $$top_module $$src; \
+			$(LINTER) $(LINT_OPTS) --top-module $$top_module $(LINT_SRCS); \
 		fi; \
 	done
 
@@ -119,7 +124,7 @@ $(TESTS):
 
 # Build With Simulator
 	@cd $(TEST_DIR)/$@;\
-		$(SIMULATOR) $(SIMULATOR_ARGS) $(SIMULATOR_SRCS) $(LINT_INCLUDES) $(SIM_TOP) > build.log
+		$(SIMULATOR) $(SIMULATOR_ARGS) --top-module $(TB_CONST_TOP) $(SIMULATOR_SRCS) ../$(INTRFCE_SRCS) $(LINT_INCLUDES)  > build.log
 
 	
 	@printf "\n$(BOLD) Running... $(RESET)\n"

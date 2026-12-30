@@ -1,0 +1,239 @@
+
+
+module tb_dp_wb_DFFRAM_2k(wb_dffram_if.TEST d);
+
+	// ~~~~ testing ~~~~
+	`ifdef LOCALTEST
+		import tb_utils_pkg::*;
+		testcase tc; 
+		logic [31:0] tnum;
+	`endif
+
+	// ~~~~ locals ~~~~
+	localparam int unsigned RAND_SEED		= 42;
+	localparam logic [8:0] 	SOLO_BLOCK_DEPTH= 256;  
+
+	// ~~~~	functions ~~~~
+
+	// ~~~~	tasks ~~~~
+	
+	// Purpose : write zeros to entire RAM block
+	task automatic zero_memory();
+		d.drv_cb.pA_req.cyc_i <= 1'b1; 
+		d.drv_cb.pB_req.cyc_i <= 1'b1; 
+
+		for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+			@(d.drv_cb); 
+			d.drv_cb.pA_req.stb_i		<= 1'b1; 
+			d.drv_cb.pA_req.ri.we_i		<= 4'hF;
+			d.drv_cb.pA_req.ri.addr_i	<= {1'b0, i[7:0], 2'b00};
+			d.drv_cb.pA_req.ri.din_i	<= 32'd0; 
+
+			d.drv_cb.pB_req.stb_i		<= 1'b1; 
+			d.drv_cb.pB_req.ri.we_i		<= 4'hF;
+			d.drv_cb.pB_req.ri.addr_i	<= {1'b1, i[7:0], 2'b00};
+			d.drv_cb.pB_req.ri.din_i	<= 32'd0; 
+		end
+
+		d.drv_cb.pA_req.cyc_i <= 1'b0; 
+		d.drv_cb.pB_req.cyc_i <= 1'b0; 
+	endtask
+
+	// Purpose : write the same value for entire RAM block
+	task automatic blanket_port_write(
+		input bit 			use_portB, 
+		input logic [31:0]	value
+	);
+		if(use_portB === 1'b0) begin
+			d.drv_cb.pA_req.cyc_i			<= 1'b1;
+			d.drv_cb.pA_req.ri.din_i		<= value; 
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pA_req.stb_i		<= 1'b1; 
+				d.drv_cb.pA_req.ri.we_i		<= 4'hF;
+				d.drv_cb.pA_req.ri.addr_i	<= {1'b0, i[7:0], 2'b00};
+			end
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pA_req.stb_i		<= 1'b1; 
+				d.drv_cb.pA_req.ri.we_i		<= 4'hF;
+				d.drv_cb.pA_req.ri.addr_i	<= {1'b1, i[7:0], 2'b00};
+			end
+			d.drv_cb.pA_req.cyc_i 			<= 1'b0; 
+		end
+		else begin
+			d.drv_cb.pB_req.cyc_i			<= 1'b1;
+			d.drv_cb.pB_req.ri.din_i		<= value; 
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pB_req.stb_i		<= 1'b1; 
+				d.drv_cb.pB_req.ri.we_i		<= 4'hF;
+				d.drv_cb.pB_req.ri.addr_i	<= {1'b0, i[7:0], 2'b00};
+			end
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pB_req.stb_i		<= 1'b1; 
+				d.drv_cb.pB_req.ri.we_i		<= 4'hF;
+				d.drv_cb.pB_req.ri.addr_i	<= {1'b1, i[7:0], 2'b00};
+			end
+			d.drv_cb.pB_req.cyc_i 			<= 1'b0; 
+		end
+	endtask
+
+	// Purpose : assert uniform value across entire RAM block
+	task automatic blanket_port_compare(
+		input bit 			use_portB, 
+		input logic [31:0]	expected,
+		input string err_mes
+	);
+		if(use_portB === 1'b0) begin
+			// pre-load
+			d.drv_cb.pA_req.cyc_i			<= 1'b1;
+			d.drv_cb.pA_req.stb_i			<= 1'b1; 
+			d.drv_cb.pA_req.ri.din_i		<= 32'd0;
+			d.drv_cb.pA_req.ri.we_i			<= 4'h0;
+			d.drv_cb.pA_req.ri.addr_i		<= {1'b0, 8'h0, 2'b00};
+
+			// read all 256 on block 0
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pA_req.ri.addr_i	<= {1'b0, i[7:0], 2'b00};
+				assert(d.drv_cb.pA_rsp.ro.dout_o === expected) else begin
+					`ifdef 	LOCALTEST tc.err(); `endif
+					$display("\n%0t||  %s | E(%0h) != S(%0h)\n\n", 
+						$time, 
+						err_mes, 
+						expected, 
+						$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+					);
+				end
+			end
+
+			// pre-load
+			d.drv_cb.pA_req.ri.addr_i		<= {1'b1, 8'h0, 2'b00};
+			// read all 256 on block 1
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pA_req.ri.addr_i	<= {1'b1, i[7:0], 2'b00};
+				assert(d.drv_cb.pA_rsp.ro.dout_o === expected) else begin
+					`ifdef 	LOCALTEST tc.err(); `endif
+					$display("\n%0t||  %s | E(%0h) != S(%0h)\n\n", 
+						$time, 
+						err_mes, 
+						expected, 
+						$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+					);
+				end
+			end
+			d.drv_cb.pA_req.cyc_i 			<= 1'b0; 
+		end
+
+		else begin
+			// pre-load
+			d.drv_cb.pB_req.cyc_i			<= 1'b1;
+			d.drv_cb.pB_req.stb_i			<= 1'b1; 
+			d.drv_cb.pB_req.ri.din_i		<= 32'd0;
+			d.drv_cb.pB_req.ri.we_i			<= 4'h0;
+			d.drv_cb.pB_req.ri.addr_i		<= {1'b0, 8'h0, 2'b00};
+
+			// read all 256 on block 0
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pB_req.ri.addr_i	<= {1'b0, i[7:0], 2'b00};
+				assert(d.drv_cb.pB_rsp.ro.dout_o === expected) else begin
+					`ifdef 	LOCALTEST tc.err(); `endif
+					$display("\n%0t||  %s | E(%0h) != S(%0h)\n\n", 
+						$time, 
+						err_mes, 
+						expected, 
+						$sampled(d.drv_cb.pB_rsp.ro.dout_o)
+					);
+				end					
+			end
+
+			// pre-load
+			d.drv_cb.pB_req.ri.addr_i		<= {1'b1, 8'h0, 2'b00};
+			// read all 256 on block 1
+			for(logic [8:0] i = 9'h000; i < SOLO_BLOCK_DEPTH; i=i+9'h01) begin
+				@(d.drv_cb); 
+				d.drv_cb.pB_req.ri.addr_i	<= {1'b1, i[7:0], 2'b00};
+				assert(d.drv_cb.pB_rsp.ro.dout_o === expected) else begin
+					`ifdef 	LOCALTEST tc.err(); `endif
+					$display("\n%0t||  %s | E(%0h) != S(%0h)\n\n", 
+						$time, 
+						err_mes, 
+						expected, 
+						$sampled(d.drv_cb.pB_rsp.ro.dout_o)
+					);
+				end
+			end
+			d.drv_cb.pB_req.cyc_i 			<= 1'b0; 
+
+		end
+	endtask
+
+	// ~~~~ consume time ~~~~
+	initial begin 
+		
+
+		// ~~ waveforms ~~
+		$dumpfile("tb_driver_DFFRAM_2k.vcd");
+		$dumpvars(0);
+
+		// ~~ class instances ~~
+		`ifdef LOCALTEST tc	= new(); `endif
+
+		// ~~ defaults ~~
+		d.rstn = 1'b0;
+
+		// ~~ fresh start ~~
+		repeat(100) begin @(d.drv_cb); end
+		d.rstn = 1'b1;
+		repeat(100) begin @(d.drv_cb); end
+		zero_memory();
+		@(d.drv_cb);
+
+
+
+
+
+		// ~~ immediate tests ~~
+
+		`ifdef LOCALTEST
+		tc.new_test("D00a : Each port accesses entire RAM range");
+		tnum = tc.get_testnum();
+		`endif
+
+			// ~ pA writes to entire RAM block and pB confirms ~
+			// note : pA is outputting old contents (zero)
+			blanket_port_write(
+				.use_portB	(1'b0), 
+				.value		(32'hDEAD_BEEF)
+			); 
+			repeat(10) begin @(d.drv_cb); end
+			blanket_port_compare(
+				.use_portB	(1'b1), 
+				.expected	(32'hDEAD_BEEF),
+				.err_mes	("pA write is not what pB read")
+			);
+			repeat(10) begin @(d.drv_cb); end
+
+
+			// ~ then pB writes to entire RAM block and pA confirms ~
+			blanket_port_write(
+				.use_portB	(1'b1), 
+				.value		(32'h0101_0101)
+			); 
+			repeat(10) begin @(d.drv_cb); end
+			blanket_port_compare(
+				.use_portB	(1'b0), 
+				.expected	(32'h0101_0101),
+				.err_mes	("pB write is not what pA read")
+			);
+			repeat(10) begin @(d.drv_cb); end
+
+		`ifdef LOCALTEST tc.test_done(); `endif
+
+		$finish; 
+	end
+endmodule
