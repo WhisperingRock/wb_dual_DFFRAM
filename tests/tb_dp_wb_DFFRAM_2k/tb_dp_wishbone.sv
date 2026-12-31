@@ -26,6 +26,19 @@ module tb_dp_wishbone(wb_dffram_if.MONITOR d);
 			pA_active && pB_active; 
 		endsequence
 
+		sequence same_block; 
+			d.mon_cb.pA_req.ri.addr_i.block ===
+			d.mon_cb.pB_req.ri.addr_i.block;
+		endsequence
+
+		sequence collision_occuring; 
+			dual_active && same_block; 
+		endsequence
+
+		sequence one_stall; 
+			d.mon_cb.pA_rsp.stall_o ^
+			d.mon_cb.pB_rsp.stall_o
+		endsequence
 
 		// ~~ properties ~~
 
@@ -63,6 +76,12 @@ module tb_dp_wishbone(wb_dffram_if.MONITOR d);
 				pB_active |=> ##[0:2] d.mon_cb.pB_rsp.ack_o;
 		endproperty
 
+		property collision_to_stall; 
+			@(d.mon_cb) disable iff(!d.rstn)
+				collision_occuring |-> one_stall
+		endproperty
+
+
 		// ~~ assertions ~~
 		W00A : assert property(pA_ACK_trigger) else begin
 			$display("%0t | FAIL pA_ACK_trigger\n", $time); 
@@ -76,6 +95,10 @@ module tb_dp_wishbone(wb_dffram_if.MONITOR d);
 		end
 		W01B : assert property(pB_eventual_ACK) else begin
 			$display("%0t | FAIL pB_eventual_ACK\n", $time); 
+		end
+
+		W03 : assert property(collision_to_stall) else begin
+			$display("%0t | FAIL Incorrect stall on collision\n", $time); 
 		end
 
 		W04A : assert property(pA_ACK_duration) else begin
