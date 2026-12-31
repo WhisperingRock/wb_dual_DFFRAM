@@ -2,6 +2,10 @@
 
 module tb_dp_wb_DFFRAM_2k(wb_dffram_if.TEST d);
 
+	// ~~~~ imports ~~~~
+	import types_pkg::*; 
+
+
 	// ~~~~ testing ~~~~
 	`ifdef LOCALTEST
 		import tb_utils_pkg::*;
@@ -172,6 +176,50 @@ module tb_dp_wb_DFFRAM_2k(wb_dffram_if.TEST d);
 		end
 	endtask
 
+	task automatic single_p_write(
+		input bit 		is_pB, 
+		input rami_t	data
+	);
+		if(is_pB == 1'b0) begin
+			d.drv_cb.pA_req.cyc_i		<= 1'b1;
+			d.drv_cb.pA_req.stb_i		<= 1'b1; 
+			d.drv_cb.pA_req.ri.we_i		<= data.we_i;
+			d.drv_cb.pA_req.ri.din_i	<= data.din_i;
+			d.drv_cb.pA_req.ri.addr_i	<= data.addr_i;
+			@(d.drv_cb); 
+			d.drv_cb.pA_req.cyc_i		<= 1'b0;
+		end
+		else begin
+			d.drv_cb.pB_req.cyc_i		<= 1'b1;
+			d.drv_cb.pB_req.stb_i		<= 1'b1; 
+			d.drv_cb.pB_req.ri.we_i		<= data.we_i;
+			d.drv_cb.pB_req.ri.din_i	<= data.din_i;
+			d.drv_cb.pB_req.ri.addr_i	<= data.addr_i;
+			@(d.drv_cb); 
+			d.drv_cb.pB_req.cyc_i		<= 1'b0;
+		end
+	endtask
+
+	task automatic single_p_load(
+		input bit 		is_pB, 
+		input rami_t	data
+	);
+		if(is_pB == 1'b0) begin
+			d.drv_cb.pA_req.cyc_i		<= 1'b1;
+			d.drv_cb.pA_req.stb_i		<= 1'b1; 
+			d.drv_cb.pA_req.ri.we_i		<= data.we_i;
+			d.drv_cb.pA_req.ri.din_i	<= data.din_i;
+			d.drv_cb.pA_req.ri.addr_i	<= data.addr_i;
+		end
+		else begin
+			d.drv_cb.pB_req.cyc_i		<= 1'b1;
+			d.drv_cb.pB_req.stb_i		<= 1'b1; 
+			d.drv_cb.pB_req.ri.we_i		<= data.we_i;
+			d.drv_cb.pB_req.ri.din_i	<= data.din_i;
+			d.drv_cb.pB_req.ri.addr_i	<= data.addr_i;
+		end
+	endtask
+
 	// ~~~~ consume time ~~~~
 	initial begin 
 		
@@ -193,12 +241,9 @@ module tb_dp_wb_DFFRAM_2k(wb_dffram_if.TEST d);
 		zero_memory();
 		@(d.drv_cb);
 
-
-
-
-
 		// ~~ immediate tests ~~
 
+		// ======== T00 ========
 		`ifdef LOCALTEST
 		tc.new_test("D00a : Each port accesses entire RAM range");
 		tnum = tc.get_testnum();
@@ -230,6 +275,124 @@ module tb_dp_wb_DFFRAM_2k(wb_dffram_if.TEST d);
 				.expected	(32'h0101_0101),
 				.err_mes	("pB write is not what pA read")
 			);
+			repeat(10) begin @(d.drv_cb); end
+
+		`ifdef LOCALTEST tc.test_done(); `endif
+
+
+		// ======== T01 ========
+		`ifdef LOCALTEST
+		tc.new_test("D00b : Ports free to NA/R/W independent of other if no collision");
+		tnum = tc.get_testnum();
+		`endif
+			// note1 : tested most NA/R/W perms except R&W, W&R, and R&R.
+			// note2 : cannot be the same block s.t. collision occurs
+
+			// === pA writes while pB reads ===
+			single_p_load
+			(
+				.is_pB	(1'b0),
+				.data	({4'b1111, {1'b0, 8'h12, 2'b00}, 32'hAA55_BBAA})
+			); 
+			single_p_load
+			(
+				.is_pB	(1'b1),
+				.data	({4'b0000, {1'b1, 8'h12, 2'b00}, 32'h0000_0000})
+			); 
+			@(d.drv_cb); 
+
+			// checking previous data was retrieved
+			assert(d.drv_cb.pA_rsp.ro.dout_o === 32'h0101_0101) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pA failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'h0101_0101, 
+					$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+				);
+			end
+
+			assert(d.drv_cb.pB_rsp.ro.dout_o === 32'h0101_0101) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pB failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'h0101_0101, 
+					$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+				);
+			end
+
+			// ensuring new data was retrieved on same port
+			single_p_load
+			(
+				.is_pB	(1'b0),
+				.data	({4'b0000, {1'b0, 8'h12, 2'b00}, 32'h0000_0000})
+			); 
+			@(d.drv_cb); 
+
+			assert(d.drv_cb.pA_rsp.ro.dout_o === 32'hAA55_BBAA) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pA failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'hAA55_BBAA, 
+					$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+				);
+			end
+
+			// ensuring pB can read the same port
+			d.drv_cb.pA_req.cyc_i <= 1'b0; 
+			single_p_load
+			(
+				.is_pB	(1'b1),
+				.data	({4'b0000, {1'b0, 8'h12, 2'b00}, 32'h0000_0000})
+			); 
+			@(d.drv_cb); 
+
+			assert(d.drv_cb.pB_rsp.ro.dout_o === 32'hAA55_BBAA) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pB failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'hAA55_BBAA, 
+					$sampled(d.drv_cb.pB_rsp.ro.dout_o)
+				);
+			end
+
+			d.drv_cb.pB_req.cyc_i <= 1'b0; 
+			repeat(10) begin @(d.drv_cb); end
+
+
+			// === pA reads while pB reads ===
+			single_p_load
+			(
+				.is_pB	(1'b0),
+				.data	({4'b0000, {1'b1, 8'h12, 2'b00}, 32'h0000_0000})
+			); 
+			single_p_load
+			(
+				.is_pB	(1'b1),
+				.data	({4'b0000, {1'b0, 8'h12, 2'b00}, 32'h0000_0000})
+			); 
+			@(d.drv_cb); 
+
+			// checking previous data was retrieved
+			assert(d.drv_cb.pA_rsp.ro.dout_o === 32'h0101_0101) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pA failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'h0101_0101, 
+					$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+				);
+			end
+
+			assert(d.drv_cb.pB_rsp.ro.dout_o === 32'hAA55_BBAA) else begin
+				`ifdef 	LOCALTEST tc.err(); `endif
+				$display("\n%0t|| pB failed E(%0h) != S(%0h)\n\n", 
+					$time, 
+					32'hAA55_BBAA, 
+					$sampled(d.drv_cb.pA_rsp.ro.dout_o)
+				);
+			end
+
+			d.drv_cb.pA_req.cyc_i <= 1'b0; 
+			d.drv_cb.pB_req.cyc_i <= 1'b0; 
 			repeat(10) begin @(d.drv_cb); end
 
 		`ifdef LOCALTEST tc.test_done(); `endif
