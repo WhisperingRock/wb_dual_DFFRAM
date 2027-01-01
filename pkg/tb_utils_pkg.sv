@@ -28,7 +28,7 @@ package tb_utils_pkg;
     
     
     */
-    class testcase;
+    class testcase_imm;
         // ~~ attributes ~~
         int unsigned err_cnt;
         int unsigned testnum;
@@ -43,21 +43,20 @@ package tb_utils_pkg;
         function void new_test(input string mes);
             this.testnum = this.testnum + 1;
             this.err_cnt = 0;
-            $display("\nStarting TC%0d : %s", this.testnum, mes);
+            $display("\nStarting IMM TC%0d : %s", this.testnum, mes);
         endfunction
         
         function void err(); 
             this.err_cnt = this.err_cnt + 1; 
-            //$display("|\t\tERROR: %0t| %s", $time, mes);
         endfunction: err 
 
         function void test_done();
             if(err_cnt > 0) begin
-                $display("TC%0d complete : %0d ERRORS\n", this.testnum, this.err_cnt);
+                $display(" ~ IMM TC%0d complete : %0d ERRORS\n", this.testnum, this.err_cnt);
             end
             
             else begin
-                $display("TC%0d complete : SUCCESS\n", this.testnum);
+                $display(" ~ IMM TC%0d complete : SUCCESS\n", this.testnum);
             end
         endfunction
         
@@ -70,5 +69,35 @@ package tb_utils_pkg;
         endfunction
         
     endclass
-    
+ 
+	class testcase_conc;
+        // ~~ attributes ~~
+        int unsigned err_cnt;
+        
+        // ~~ constructors ~~
+        function new();
+            this.err_cnt = 0;
+        endfunction
+        
+        // ~~ methods ~~
+        function void new_test();
+            this.err_cnt = 0;
+            $display("\n| ============= Concurrents Running ============= |\n");
+        endfunction
+        
+        function void err(); 
+            this.err_cnt = this.err_cnt + 1; 
+        endfunction: err 
+
+        function void test_done();
+            if(err_cnt > 0) begin
+                $display("\n\n| ======= Concurrents FAILED w/ %0d ERRORS ====== |\n", this.err_cnt);
+            end
+            else begin
+                $display("\n\n| ============ Concurrents SUCCEEDED ============ |\n");
+            end
+        endfunction
+
+    endclass
+   
 endpackage
