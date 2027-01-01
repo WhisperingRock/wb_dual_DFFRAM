@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 package types_pkg; 
 
 	typedef struct packed
