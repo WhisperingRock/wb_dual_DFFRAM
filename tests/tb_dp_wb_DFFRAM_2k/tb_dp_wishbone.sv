@@ -4,6 +4,11 @@ module tb_dp_wishbone(wb_dffram_if.MONITOR d);
 
 	// ~~~~ locals ~~~~
 
+	`ifdef LOCALTEST
+		import tb_utils_pkg::*;
+		testcase_conc tcc; 
+	`endif
+
 	// ~~~~ functions ~~~~
 
 	// ~~~~ tasks ~~~~
@@ -81,31 +86,69 @@ module tb_dp_wishbone(wb_dffram_if.MONITOR d);
 				collision_occuring |-> one_stall
 		endproperty
 
+		property manager_holds_pA; 
+			@(d.mon_cb) disable iff(!d.rstn)
+				(pA_active && d.mon_cb.pA_rsp.stall_o) |=>	
+					$stable(pA_active) && $stable(d.mon_cb.pA_req) 
+		endproperty
+
+		property manager_holds_pB; 
+			@(d.mon_cb) disable iff(!d.rstn)
+				(pB_active && d.mon_cb.pB_rsp.stall_o) |=>	
+					$stable(pB_active) && $stable(d.mon_cb.pB_req) 
+		endproperty
+
 
 		// ~~ assertions ~~
 		W00A : assert property(pA_ACK_trigger) else begin
-			$display("%0t | FAIL pA_ACK_trigger\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pA_ACK_trigger", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 		W00B : assert property(pB_ACK_trigger) else begin
-			$display("%0t | FAIL pB_ACK_trigger\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pB_ACK_trigger", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 
 		W01A : assert property(pA_eventual_ACK) else begin
-			$display("%0t | FAIL pA_eventual_ACK\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pA_eventual_ACK", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 		W01B : assert property(pB_eventual_ACK) else begin
-			$display("%0t | FAIL pB_eventual_ACK\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pB_eventual_ACK", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 
 		W03 : assert property(collision_to_stall) else begin
-			$display("%0t | FAIL Incorrect stall on collision\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL Incorrect stall on collision", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 
 		W04A : assert property(pA_ACK_duration) else begin
-			$display("%0t | FAIL pA_ACK_duration\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pA_ACK_duration", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
 		end
 		W04B : assert property(pB_ACK_duration) else begin
-			$display("%0t | FAIL pB_ACK_duration\n", $time); 
+			$display("| == WB CONC == | %0t : FAIL pB_ACK_duration", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
+		end
+
+		W06A: assert property(manager_holds_pA) else begin
+			$display("| == WB CONC == | %0t : FAIL manager didn't hold pA when stalled", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
+		end
+		W06B: assert property(manager_holds_pB) else begin
+			$display("| == WB CONC == | %0t : FAIL manager didn't hold pB when stalled", $time); 
+			`ifdef 	LOCALTEST tcc.err(); `endif
+		end
+
+		initial begin
+			`ifdef LOCALTEST 
+				tcc	= new(); 
+				tcc.new_test();
+			`endif
+		end
+		final begin
+			`ifdef LOCALTEST tcc.test_done(); `endif
 		end
 
 	`endif

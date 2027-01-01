@@ -1,61 +1,71 @@
 Coverage Summary:
-  line      :  89.4% ( 59/ 66)
-  toggle    :  78.2% (726/928)
-  branch    :  86.7% ( 26/ 30)
-  expr      :  77.1% ( 37/ 48)
+  line      :  91.0% ( 71/ 78)
+  toggle    :  85.3% (798/936)
+  branch    :  87.5% ( 28/ 32)
+  expr      :  93.8% ( 45/ 48)
   fsm_state :   0.0% (  0/  0)
   fsm_arc   :   0.0% (  0/  0)
 Note: hierarchy report contains collapsed hierarchy paths; it is not precise per-instance coverage.
 Hierarchy Coverage Summary:
   tb_top
-    line      :  93.1% ( 54/ 58)
-    toggle    :  78.2% (726/928)
-    branch    :  89.3% ( 25/ 28)
-    expr      :  77.1% ( 37/ 48)
+    line      :  95.3% ( 61/ 64)
+    toggle    :  85.3% (798/936)
+    branch    :  92.9% ( 26/ 28)
+    expr      :  93.8% ( 45/ 48)
+  tb_top.bus_tb
+    line      : 100.0% (2/2)
   tb_top.dut1
-    line      :  95.7% ( 22/ 23)
-    toggle    :  89.7% (472/526)
-    branch    :  95.0% ( 19/ 20)
-    expr      :  76.1% ( 35/ 46)
+    line      : 100.0% ( 23/ 23)
+    toggle    :  97.0% (510/526)
+    branch    : 100.0% ( 20/ 20)
+    expr      :  93.5% ( 43/ 46)
   tb_top.dut1.genblk1[*]
     line      : 100.0% ( 11/ 11)
-    toggle    :  92.3% (144/156)
+    toggle    :  97.4% (152/156)
     branch    : 100.0% ( 10/ 10)
   tb_top.dut1.genblk1[*].RAM
     line      : 100.0% ( 11/ 11)
-    toggle    :  92.3% (144/156)
+    toggle    :  97.4% (152/156)
     branch    : 100.0% ( 10/ 10)
   tb_top.ram_tb
-    line      :  90.3% (28/31)
-    toggle    :   4.7% ( 3/64)
+    line      :  91.4% (32/35)
+    toggle    :  18.1% (13/72)
     branch    :  75.0% ( 6/ 8)
   tb_top.wbram_if
     line      : 100.0% (  2/  2)
-    toggle    :  74.1% (249/336)
-  tb_utils_pkg::testcase__Vclpkg
+    toggle    :  81.2% (273/336)
+  tb_utils_pkg::testcase_conc__Vclpkg
+    line      :  83.3% (5/6)
+    branch    :  50.0% (1/2)
+  tb_utils_pkg::testcase_imm__Vclpkg
     line      :  62.5% (5/8)
     branch    :  50.0% (1/2)
 Design Unit Coverage Summary:
   DFFRAM256x32
     line      : 100.0% ( 11/ 11)
-    toggle    :  92.3% (144/156)
+    toggle    :  97.4% (152/156)
     branch    : 100.0% ( 10/ 10)
   dp_wb_DFFRAM_512x32
-    line      :  91.7% ( 11/ 12)
-    toggle    :  88.6% (328/370)
-    branch    :  90.0% (  9/ 10)
-    expr      :  76.1% ( 35/ 46)
+    line      : 100.0% ( 12/ 12)
+    toggle    :  96.8% (358/370)
+    branch    : 100.0% ( 10/ 10)
+    expr      :  93.5% ( 43/ 46)
   tb_dp_wb_DFFRAM_2k
-    line      :  90.3% (28/31)
-    toggle    :   4.7% ( 3/64)
+    line      :  91.4% (32/35)
+    toggle    :  18.1% (13/72)
     branch    :  75.0% ( 6/ 8)
+  tb_dp_wishbone
+    line      : 100.0% (2/2)
   tb_top
     line      : 100.0% (2/2)
     toggle    : 100.0% (2/2)
     expr      : 100.0% (2/2)
-  testcase
+  testcase_conc
+    line      :  83.3% (5/6)
+    branch    :  50.0% (1/2)
+  testcase_imm
     line      :  62.5% (5/8)
     branch    :  50.0% (1/2)
   wb_dffram_if
     line      : 100.0% (  2/  2)
-    toggle    :  74.1% (249/336)
+    toggle    :  81.2% (273/336)

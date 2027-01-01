@@ -7,7 +7,7 @@ interface wb_dffram_if(input logic clk_i);
 	wishram_rsp_t	pA_rsp, pB_rsp;
 
 	clocking drv_cb @(posedge clk_i);
-		default input #0 output #0;
+		default input #0 output #2ns;
 		output	pA_req, pB_req;
 		input	pA_rsp, pB_rsp;
 	endclocking
